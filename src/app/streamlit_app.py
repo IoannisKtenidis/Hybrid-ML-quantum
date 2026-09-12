@@ -595,17 +595,17 @@ def main():
                     if "Re-Uploading" in selected_model_type:
                         logits, internals = reupload_model(input_tensor, return_internals=True)
                         scale = 0.25 if enable_temp_calibration else 1.0
-                        probs = torch.softmax(logits / scale, dim=1).squeeze(0).numpy()
+                        probs = torch.softmax(logits / scale, dim=1).squeeze(0).detach().cpu().numpy()
                         active_name = "Data Re-Uploading QNN (Perez-Salinas)"
                     elif "Hybrid" in selected_model_type:
                         logits, internals = hybrid_model(input_tensor, return_internals=True)
                         scale = 0.25 if enable_temp_calibration else 1.0
-                        probs = torch.softmax(logits / scale, dim=1).squeeze(0).numpy()
+                        probs = torch.softmax(logits / scale, dim=1).squeeze(0).detach().cpu().numpy()
                         active_name = "Hybrid Quantum QNN (PQC)"
                     elif "Hierarchical" in selected_model_type:
                         logits, internals = qcnn_model(input_tensor, return_internals=True)
                         scale = 0.25 if enable_temp_calibration else 1.0
-                        probs = torch.softmax(logits / scale, dim=1).squeeze(0).numpy()
+                        probs = torch.softmax(logits / scale, dim=1).squeeze(0).detach().cpu().numpy()
                         active_name = "Hierarchical QCNN (Cong et al.)"
                     elif "Kernel SVM" in selected_model_type:
                         feat = hybrid_model.backbone(input_tensor)
@@ -615,7 +615,7 @@ def main():
                             feat_svm = torch.nn.functional.pad(feat, (0, 4 - feat.shape[1]))
                         else:
                             feat_svm = feat
-                        feat_np = feat_svm.cpu().numpy()
+                        feat_np = feat_svm.detach().cpu().numpy()
                         probs = qsvm_model.predict_proba(feat_np)[0]
                         internals = {
                             "latent_features": feat,
@@ -625,7 +625,7 @@ def main():
                     else:
                         logits, internals = classical_model(input_tensor, return_internals=True)
                         scale = 0.25 if enable_temp_calibration else 1.0
-                        probs = torch.softmax(logits / scale, dim=1).squeeze(0).numpy()
+                        probs = torch.softmax(logits / scale, dim=1).squeeze(0).detach().cpu().numpy()
                         active_name = "Classical CNN Baseline"
 
                 prob_healthy = float(probs[0])
@@ -672,7 +672,7 @@ def main():
                 # Feature Latent Angles (Compact Wire Chips)
                 if "latent_features" in internals:
                     st.markdown(r"#### Bottleneck Feature Embedding ($\mathbf{\theta} \in [-\pi, \pi]^n$)")
-                    latents = internals["latent_features"].squeeze(0).numpy()
+                    latents = internals["latent_features"].squeeze(0).detach().cpu().numpy()
                     wire_chips = "".join(
                         f"""
                         <div style="flex: 1 1 70px; max-width: 120px; background: #0a0d14; border: 1px solid rgba(0, 229, 255, 0.25); border-radius: 8px; padding: 5px 8px; text-align: center;">
@@ -694,34 +694,35 @@ def main():
                 # Multi-Model Consensus Expander
                 with st.expander("⚔️ Multi-Model Consensus Diagnostics on This Patient Scan", expanded=False):
                     c_rows = []
-                    # 1. Re-uploading
-                    l_reup = reupload_model(input_tensor)
-                    p_reup = torch.softmax(l_reup / (0.25 if enable_temp_calibration else 1.0), dim=1).squeeze(0).numpy()
-                    c_rows.append({"Model Architecture": "Data Re-Uploading QNN", "Wires": n_qubits, "Finding": "Tumor Neoplasm" if p_reup[1] >= 0.5 else "Healthy Normal", "Confidence": f"{max(p_reup)*100:.1f}%", "Agreement": "🔴 Pathology" if p_reup[1] >= 0.5 else "🟢 Normal"})
+                    with torch.no_grad():
+                        # 1. Re-uploading
+                        l_reup = reupload_model(input_tensor)
+                        p_reup = torch.softmax(l_reup / (0.25 if enable_temp_calibration else 1.0), dim=1).squeeze(0).detach().cpu().numpy()
+                        c_rows.append({"Model Architecture": "Data Re-Uploading QNN", "Wires": n_qubits, "Finding": "Tumor Neoplasm" if p_reup[1] >= 0.5 else "Healthy Normal", "Confidence": f"{max(p_reup)*100:.1f}%", "Agreement": "🔴 Pathology" if p_reup[1] >= 0.5 else "🟢 Normal"})
 
-                    # 2. Hybrid QNN
-                    l_hyb = hybrid_model(input_tensor)
-                    p_hyb = torch.softmax(l_hyb / (0.25 if enable_temp_calibration else 1.0), dim=1).squeeze(0).numpy()
-                    c_rows.append({"Model Architecture": "Hybrid Quantum QNN (PQC)", "Wires": n_qubits, "Finding": "Tumor Neoplasm" if p_hyb[1] >= 0.5 else "Healthy Normal", "Confidence": f"{max(p_hyb)*100:.1f}%", "Agreement": "🔴 Pathology" if p_hyb[1] >= 0.5 else "🟢 Normal"})
+                        # 2. Hybrid QNN
+                        l_hyb = hybrid_model(input_tensor)
+                        p_hyb = torch.softmax(l_hyb / (0.25 if enable_temp_calibration else 1.0), dim=1).squeeze(0).detach().cpu().numpy()
+                        c_rows.append({"Model Architecture": "Hybrid Quantum QNN (PQC)", "Wires": n_qubits, "Finding": "Tumor Neoplasm" if p_hyb[1] >= 0.5 else "Healthy Normal", "Confidence": f"{max(p_hyb)*100:.1f}%", "Agreement": "🔴 Pathology" if p_hyb[1] >= 0.5 else "🟢 Normal"})
 
-                    # 3. Hierarchical QCNN
-                    l_qcnn = qcnn_model(input_tensor)
-                    p_qcnn = torch.softmax(l_qcnn / (0.25 if enable_temp_calibration else 1.0), dim=1).squeeze(0).numpy()
-                    c_rows.append({"Model Architecture": "Hierarchical QCNN (Cong et al.)", "Wires": 4, "Finding": "Tumor Neoplasm" if p_qcnn[1] >= 0.5 else "Healthy Normal", "Confidence": f"{max(p_qcnn)*100:.1f}%", "Agreement": "🔴 Pathology" if p_qcnn[1] >= 0.5 else "🟢 Normal"})
+                        # 3. Hierarchical QCNN
+                        l_qcnn = qcnn_model(input_tensor)
+                        p_qcnn = torch.softmax(l_qcnn / (0.25 if enable_temp_calibration else 1.0), dim=1).squeeze(0).detach().cpu().numpy()
+                        c_rows.append({"Model Architecture": "Hierarchical QCNN (Cong et al.)", "Wires": 4, "Finding": "Tumor Neoplasm" if p_qcnn[1] >= 0.5 else "Healthy Normal", "Confidence": f"{max(p_qcnn)*100:.1f}%", "Agreement": "🔴 Pathology" if p_qcnn[1] >= 0.5 else "🟢 Normal"})
 
-                    # 4. QSVM
-                    f_svm_c = hybrid_model.backbone(input_tensor)
-                    if f_svm_c.shape[1] > 4:
-                        f_svm_c = f_svm_c[:, :4]
-                    elif f_svm_c.shape[1] < 4:
-                        f_svm_c = torch.nn.functional.pad(f_svm_c, (0, 4 - f_svm_c.shape[1]))
-                    p_qsvm = qsvm_model.predict_proba(f_svm_c.cpu().numpy())[0]
-                    c_rows.append({"Model Architecture": "Quantum Kernel SVM (RKHS)", "Wires": 4, "Finding": "Tumor Neoplasm" if p_qsvm[1] >= 0.5 else "Healthy Normal", "Confidence": f"{max(p_qsvm)*100:.1f}%", "Agreement": "🔴 Pathology" if p_qsvm[1] >= 0.5 else "🟢 Normal"})
+                        # 4. QSVM
+                        f_svm_c = hybrid_model.backbone(input_tensor)
+                        if f_svm_c.shape[1] > 4:
+                            f_svm_c = f_svm_c[:, :4]
+                        elif f_svm_c.shape[1] < 4:
+                            f_svm_c = torch.nn.functional.pad(f_svm_c, (0, 4 - f_svm_c.shape[1]))
+                        p_qsvm = qsvm_model.predict_proba(f_svm_c.detach().cpu().numpy())[0]
+                        c_rows.append({"Model Architecture": "Quantum Kernel SVM (RKHS)", "Wires": 4, "Finding": "Tumor Neoplasm" if p_qsvm[1] >= 0.5 else "Healthy Normal", "Confidence": f"{max(p_qsvm)*100:.1f}%", "Agreement": "🔴 Pathology" if p_qsvm[1] >= 0.5 else "🟢 Normal"})
 
-                    # 5. Classical CNN
-                    l_cnn = classical_model(input_tensor)
-                    p_cnn = torch.softmax(l_cnn / (0.25 if enable_temp_calibration else 1.0), dim=1).squeeze(0).numpy()
-                    c_rows.append({"Model Architecture": "Classical CNN Baseline", "Wires": "-", "Finding": "Tumor Neoplasm" if p_cnn[1] >= 0.5 else "Healthy Normal", "Confidence": f"{max(p_cnn)*100:.1f}%", "Agreement": "🔴 Pathology" if p_cnn[1] >= 0.5 else "🟢 Normal"})
+                        # 5. Classical CNN
+                        l_cnn = classical_model(input_tensor)
+                        p_cnn = torch.softmax(l_cnn / (0.25 if enable_temp_calibration else 1.0), dim=1).squeeze(0).detach().cpu().numpy()
+                        c_rows.append({"Model Architecture": "Classical CNN Baseline", "Wires": "-", "Finding": "Tumor Neoplasm" if p_cnn[1] >= 0.5 else "Healthy Normal", "Confidence": f"{max(p_cnn)*100:.1f}%", "Agreement": "🔴 Pathology" if p_cnn[1] >= 0.5 else "🟢 Normal"})
 
                     df_consensus = pd.DataFrame(c_rows)
                     st.dataframe(df_consensus, use_container_width=True, hide_index=True)
@@ -808,7 +809,7 @@ def main():
 
         with col_c2:
             if image_pil is not None and "quantum_expvals" in internals:
-                expvals = internals["quantum_expvals"].squeeze(0).numpy()
+                expvals = internals["quantum_expvals"].squeeze(0).detach().cpu().numpy()
                 fig_pauli = plot_pauli_dark(expvals)
                 st.pyplot(fig_pauli)
             else:
