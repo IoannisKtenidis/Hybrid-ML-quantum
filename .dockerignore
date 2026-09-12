@@ -1,0 +1,31 @@
+# Version control
+.git
+.gitignore
+
+# Python caches and test artifacts
+__pycache__/
+*.py[cod]
+*$py.class
+*.so
+.pytest_cache/
+.ruff_cache/
+build/
+dist/
+*.egg-info/
+
+# Virtual environments
+.venv/
+venv/
+ENV/
+env/
+
+# Large raw data archives (keep container lean, mount data/ via volumes)
+data/raw/
+scratch/
+
+# IDE and OS metadata
+.vscode/
+.idea/
+.DS_Store
+Thumbs.db
+*.log

@@ -1,0 +1,21 @@
+apiVersion: v1
+kind: Service
+metadata:
+  name: hq-medvision-service
+  namespace: hq-medvision
+  labels:
+    app.kubernetes.io/name: hq-medvision
+spec:
+  type: LoadBalancer
+  ports:
+    - port: 8501
+      targetPort: 8501
+      nodePort: 30501
+      protocol: TCP
+      name: http-streamlit
+    - port: 80
+      targetPort: 8501
+      protocol: TCP
+      name: http-web
+  selector:
+    app.kubernetes.io/name: hq-medvision

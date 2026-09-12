@@ -1,0 +1,68 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: hq-medvision-deployment
+  namespace: hq-medvision
+  labels:
+    app.kubernetes.io/name: hq-medvision
+    app.kubernetes.io/component: inference-dashboard
+spec:
+  replicas: 2
+  strategy:
+    type: RollingUpdate
+    rollingUpdate:
+      maxSurge: 1
+      maxUnavailable: 0
+  selector:
+    matchLabels:
+      app.kubernetes.io/name: hq-medvision
+  template:
+    metadata:
+      labels:
+        app.kubernetes.io/name: hq-medvision
+    spec:
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 10001
+        fsGroup: 10001
+      containers:
+        - name: hq-medvision-app
+          image: hq-medvision:latest
+          imagePullPolicy: IfNotPresent
+          ports:
+            - containerPort: 8501
+              name: http-streamlit
+              protocol: TCP
+          envFrom:
+            - configMapRef:
+                name: hq-medvision-config
+          resources:
+            requests:
+              cpu: "500m"
+              memory: "1Gi"
+            limits:
+              cpu: "2000m"
+              memory: "3Gi"
+          livenessProbe:
+            httpGet:
+              path: /_stcore/health
+              port: 8501
+            initialDelaySeconds: 35
+            periodSeconds: 15
+            timeoutSeconds: 5
+            failureThreshold: 3
+          readinessProbe:
+            httpGet:
+              path: /_stcore/health
+              port: 8501
+            initialDelaySeconds: 20
+            periodSeconds: 10
+            timeoutSeconds: 3
+            failureThreshold: 2
+          volumeMounts:
+            - name: model-checkpoints-storage
+              mountPath: /app/checkpoints
+      volumes:
+        - name: model-checkpoints-storage
+          persistentVolumeClaim:
+            claimName: hq-medvision-models-pvc

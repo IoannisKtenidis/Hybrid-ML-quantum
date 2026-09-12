@@ -1,0 +1,7 @@
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: hq-medvision
+  labels:
+    app.kubernetes.io/name: hq-medvision
+    app.kubernetes.io/part-of: quantum-medical-ai
