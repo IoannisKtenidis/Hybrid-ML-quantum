@@ -46,9 +46,28 @@ CUSTOM_CSS = """
 <style>
 @import url('https://fonts.googleapis.com/css2?family=Lato:ital,wght@0,300;0,400;0,700;0,900;1,300;1,400;1,700&display=swap');
 
-/* Apply Lato font globally */
-html, body, [class*="css"], [class*="st-"], .stMarkdown, .stText, h1, h2, h3, h4, h5, h6, button, input, label, select, textarea {
+/* Apply Lato font to general text content without breaking icon fonts */
+html, body, .stApp, .stMarkdown, .stText, p, h1, h2, h3, h4, h5, h6, label, input, select, textarea {
     font-family: 'Lato', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif !important;
+}
+
+/* Explicitly protect and enforce Material Symbols / Streamlit Icon font ligatures */
+[data-testid*="Icon"],
+[data-testid="stExpanderToggleIcon"],
+[data-testid="stIconMaterial"],
+.material-symbols-rounded,
+.material-symbols-outlined,
+.material-symbols-sharp,
+.material-icons,
+[class*="material-symbols"],
+[class*="material-icons"] {
+    font-family: 'Material Symbols Rounded', 'Material Icons', sans-serif !important;
+    font-weight: normal !important;
+    font-style: normal !important;
+    letter-spacing: normal !important;
+    text-transform: none !important;
+    font-feature-settings: 'liga' 1 !important;
+    -webkit-font-feature-settings: 'liga' 1 !important;
 }
 
 /* Base background overrides */
@@ -171,6 +190,86 @@ pre, code {
 .stButton > button:hover {
     box-shadow: 0 0 15px rgba(0, 229, 255, 0.5) !important;
     transform: translateY(-1px) !important;
+}
+
+/* Streamlit Expander Dark Glassmorphism Styling */
+div[data-testid="stExpander"] {
+    background: rgba(10, 13, 20, 0.75) !important;
+    border: 1px solid rgba(0, 229, 255, 0.22) !important;
+    border-radius: 12px !important;
+    overflow: hidden !important;
+    margin-top: 1.25rem !important;
+    margin-bottom: 1.25rem !important;
+    box-shadow: 0 4px 24px rgba(0, 0, 0, 0.5) !important;
+}
+
+div[data-testid="stExpander"] details {
+    border: none !important;
+    background: transparent !important;
+}
+
+div[data-testid="stExpander"] summary {
+    background: rgba(14, 19, 27, 0.95) !important;
+    color: #ffffff !important;
+    font-size: 1.05rem !important;
+    font-weight: 700 !important;
+    padding: 0.85rem 1.25rem !important;
+    border-bottom: 1px solid rgba(0, 229, 255, 0.12) !important;
+    cursor: pointer !important;
+}
+
+div[data-testid="stExpander"] summary:hover {
+    color: #00e5ff !important;
+    background: rgba(18, 24, 35, 0.98) !important;
+}
+
+div[data-testid="stExpander"] div[data-testid="stExpanderDetails"] {
+    padding: 1.25rem !important;
+    background: rgba(10, 13, 20, 0.85) !important;
+}
+
+/* High-End Dark Table for Consensus */
+.hq-table-container {
+    width: 100%;
+    overflow-x: auto;
+    border: 1px solid rgba(0, 229, 255, 0.18);
+    border-radius: 10px;
+    background: #080b10;
+    margin-top: 0.75rem;
+    margin-bottom: 0.75rem;
+}
+
+table.hq-table {
+    width: 100%;
+    border-collapse: collapse;
+    font-size: 0.92rem;
+    color: #cbd5e1;
+    text-align: left;
+}
+
+table.hq-table th {
+    background: #0d121b;
+    color: #94a3b8;
+    font-size: 0.76rem;
+    font-weight: 700;
+    letter-spacing: 0.06em;
+    text-transform: uppercase;
+    padding: 12px 16px;
+    border-bottom: 2px solid rgba(0, 229, 255, 0.25);
+}
+
+table.hq-table td {
+    padding: 12px 16px;
+    border-bottom: 1px solid rgba(255, 255, 255, 0.06);
+    vertical-align: middle;
+}
+
+table.hq-table tr:last-child td {
+    border-bottom: none;
+}
+
+table.hq-table tr:hover {
+    background: rgba(0, 229, 255, 0.04);
 }
 </style>
 """
@@ -691,54 +790,6 @@ def main():
                         unsafe_allow_html=True,
                     )
 
-                # Multi-Model Consensus Expander
-                with st.expander("⚔️ Multi-Model Consensus Diagnostics on This Patient Scan", expanded=False):
-                    c_rows = []
-                    with torch.no_grad():
-                        # 1. Re-uploading
-                        l_reup = reupload_model(input_tensor)
-                        p_reup = torch.softmax(l_reup / (0.25 if enable_temp_calibration else 1.0), dim=1).squeeze(0).detach().cpu().numpy()
-                        c_rows.append({"Model Architecture": "Data Re-Uploading QNN", "Wires": n_qubits, "Finding": "Tumor Neoplasm" if p_reup[1] >= 0.5 else "Healthy Normal", "Confidence": f"{max(p_reup)*100:.1f}%", "Agreement": "🔴 Pathology" if p_reup[1] >= 0.5 else "🟢 Normal"})
-
-                        # 2. Hybrid QNN
-                        l_hyb = hybrid_model(input_tensor)
-                        p_hyb = torch.softmax(l_hyb / (0.25 if enable_temp_calibration else 1.0), dim=1).squeeze(0).detach().cpu().numpy()
-                        c_rows.append({"Model Architecture": "Hybrid Quantum QNN (PQC)", "Wires": n_qubits, "Finding": "Tumor Neoplasm" if p_hyb[1] >= 0.5 else "Healthy Normal", "Confidence": f"{max(p_hyb)*100:.1f}%", "Agreement": "🔴 Pathology" if p_hyb[1] >= 0.5 else "🟢 Normal"})
-
-                        # 3. Hierarchical QCNN
-                        l_qcnn = qcnn_model(input_tensor)
-                        p_qcnn = torch.softmax(l_qcnn / (0.25 if enable_temp_calibration else 1.0), dim=1).squeeze(0).detach().cpu().numpy()
-                        c_rows.append({"Model Architecture": "Hierarchical QCNN (Cong et al.)", "Wires": 4, "Finding": "Tumor Neoplasm" if p_qcnn[1] >= 0.5 else "Healthy Normal", "Confidence": f"{max(p_qcnn)*100:.1f}%", "Agreement": "🔴 Pathology" if p_qcnn[1] >= 0.5 else "🟢 Normal"})
-
-                        # 4. QSVM
-                        f_svm_c = hybrid_model.backbone(input_tensor)
-                        if f_svm_c.shape[1] > 4:
-                            f_svm_c = f_svm_c[:, :4]
-                        elif f_svm_c.shape[1] < 4:
-                            f_svm_c = torch.nn.functional.pad(f_svm_c, (0, 4 - f_svm_c.shape[1]))
-                        p_qsvm = qsvm_model.predict_proba(f_svm_c.detach().cpu().numpy())[0]
-                        c_rows.append({"Model Architecture": "Quantum Kernel SVM (RKHS)", "Wires": 4, "Finding": "Tumor Neoplasm" if p_qsvm[1] >= 0.5 else "Healthy Normal", "Confidence": f"{max(p_qsvm)*100:.1f}%", "Agreement": "🔴 Pathology" if p_qsvm[1] >= 0.5 else "🟢 Normal"})
-
-                        # 5. Classical CNN
-                        l_cnn = classical_model(input_tensor)
-                        p_cnn = torch.softmax(l_cnn / (0.25 if enable_temp_calibration else 1.0), dim=1).squeeze(0).detach().cpu().numpy()
-                        c_rows.append({"Model Architecture": "Classical CNN Baseline", "Wires": "-", "Finding": "Tumor Neoplasm" if p_cnn[1] >= 0.5 else "Healthy Normal", "Confidence": f"{max(p_cnn)*100:.1f}%", "Agreement": "🔴 Pathology" if p_cnn[1] >= 0.5 else "🟢 Normal"})
-
-                    df_consensus = pd.DataFrame(c_rows)
-                    st.dataframe(df_consensus, use_container_width=True, hide_index=True)
-
-                    t_count = sum(1 for r in c_rows if r["Finding"] == "Tumor Neoplasm")
-                    n_count = len(c_rows) - t_count
-                    consensus_decision = "BRAIN TUMOR PATHOLOGY" if t_count >= n_count else "HEALTHY NORMAL"
-                    consensus_color = "#f43f5e" if t_count >= n_count else "#10b981"
-                    st.markdown(
-                        f"<div style='margin-top: 0.5rem; text-align: center; color: #cbd5e1; font-size: 0.95rem;'>"
-                        f"Ensemble Consensus Finding: <strong style='color: {consensus_color};'>{consensus_decision}</strong> "
-                        f"({max(t_count, n_count)}/5 Models Concordant • {max(t_count, n_count)/len(c_rows)*100:.0f}%)"
-                        f"</div>",
-                        unsafe_allow_html=True,
-                    )
-
                 # Clinical Diagnostic Report JSON Download Button
                 report_id_str = f"HQ-{abs(hash(str(selected_file if 'selected_file' in locals() and selected_file else 'custom_mri'))) % 0xFFFFFF:06X}"
                 report_payload = {
@@ -766,6 +817,181 @@ def main():
                     file_name=f"clinical_report_{report_id_str}.json",
                     mime="application/json",
                     use_container_width=True,
+                )
+
+        # ----------------------------------------------------------------------
+        # Full-Width Multi-Model Clinical Consensus Diagnostics Matrix
+        # ----------------------------------------------------------------------
+        if image_pil is not None and "input_tensor" in locals():
+            st.markdown("---")
+            with st.expander("⚔️ Multi-Model Clinical Consensus Diagnostics (Full 5-Architecture Ensemble)", expanded=True):
+                c_models = []
+                with torch.no_grad():
+                    # 1. Re-uploading QNN
+                    l_reup = reupload_model(input_tensor)
+                    p_reup = torch.softmax(l_reup / (0.25 if enable_temp_calibration else 1.0), dim=1).squeeze(0).detach().cpu().numpy()
+                    is_tum_reup = bool(p_reup[1] >= 0.5)
+                    c_models.append({
+                        "name": "Data Re-Uploading QNN",
+                        "sub": "Pérez-Salinas et al. (VQC)",
+                        "paradigm": "Variational Quantum Circuit",
+                        "wires": f"{n_qubits} Wires",
+                        "is_tumor": is_tum_reup,
+                        "conf": float(max(p_reup) * 100),
+                    })
+
+                    # 2. Hybrid Quantum QNN (PQC)
+                    l_hyb = hybrid_model(input_tensor)
+                    p_hyb = torch.softmax(l_hyb / (0.25 if enable_temp_calibration else 1.0), dim=1).squeeze(0).detach().cpu().numpy()
+                    is_tum_hyb = bool(p_hyb[1] >= 0.5)
+                    c_models.append({
+                        "name": "Hybrid Quantum QNN",
+                        "sub": "PQC + ConvNet Bottleneck",
+                        "paradigm": "Quantum-Classical Hybrid",
+                        "wires": f"{n_qubits} Wires",
+                        "is_tumor": is_tum_hyb,
+                        "conf": float(max(p_hyb) * 100),
+                    })
+
+                    # 3. Hierarchical QCNN
+                    l_qcnn = qcnn_model(input_tensor)
+                    p_qcnn = torch.softmax(l_qcnn / (0.25 if enable_temp_calibration else 1.0), dim=1).squeeze(0).detach().cpu().numpy()
+                    is_tum_qcnn = bool(p_qcnn[1] >= 0.5)
+                    c_models.append({
+                        "name": "Hierarchical QCNN",
+                        "sub": "Cong et al. Convolutional Ansatz",
+                        "paradigm": "Tensor Reduction Network",
+                        "wires": "4 Wires",
+                        "is_tumor": is_tum_qcnn,
+                        "conf": float(max(p_qcnn) * 100),
+                    })
+
+                    # 4. QSVM
+                    f_svm_c = hybrid_model.backbone(input_tensor)
+                    if f_svm_c.shape[1] > 4:
+                        f_svm_c = f_svm_c[:, :4]
+                    elif f_svm_c.shape[1] < 4:
+                        f_svm_c = torch.nn.functional.pad(f_svm_c, (0, 4 - f_svm_c.shape[1]))
+                    p_qsvm = qsvm_model.predict_proba(f_svm_c.detach().cpu().numpy())[0]
+                    is_tum_qsvm = bool(p_qsvm[1] >= 0.5)
+                    c_models.append({
+                        "name": "Quantum Kernel SVM",
+                        "sub": "Fidelity RKHS Embedding",
+                        "paradigm": "Quantum Kernel Method",
+                        "wires": "4 Wires",
+                        "is_tumor": is_tum_qsvm,
+                        "conf": float(max(p_qsvm) * 100),
+                    })
+
+                    # 5. Classical CNN Baseline
+                    l_cnn = classical_model(input_tensor)
+                    p_cnn = torch.softmax(l_cnn / (0.25 if enable_temp_calibration else 1.0), dim=1).squeeze(0).detach().cpu().numpy()
+                    is_tum_cnn = bool(p_cnn[1] >= 0.5)
+                    c_models.append({
+                        "name": "Classical CNN Baseline",
+                        "sub": "Standard 2D ConvNet Head",
+                        "paradigm": "Classical Deep Learning",
+                        "wires": "—",
+                        "is_tumor": is_tum_cnn,
+                        "conf": float(max(p_cnn) * 100),
+                    })
+
+                t_count = sum(1 for r in c_models if r["is_tumor"])
+                n_count = len(c_models) - t_count
+                maj_tumor = t_count >= n_count
+                consensus_decision = "BRAIN TUMOR PATHOLOGY DETECTED" if maj_tumor else "PHYSIOLOGIC NORMAL (HEALTHY)"
+                consensus_color = "#f43f5e" if maj_tumor else "#10b981"
+                concordant_count = max(t_count, n_count)
+                concordant_pct = concordant_count / len(c_models) * 100
+                mean_conf = sum(r["conf"] for r in c_models) / len(c_models)
+                consensus_strength = "Supermajority Consensus" if concordant_count >= 4 else "Majority Consensus"
+                consensus_badge = "hq-badge-emerald" if concordant_count >= 4 else "hq-badge-cyan"
+
+                # Generate Table Rows HTML
+                rows_html = []
+                for r in c_models:
+                    is_agree = (r["is_tumor"] == maj_tumor)
+                    agreement_badge = (
+                        "<span style='color: #10b981; font-weight: 700; font-size: 0.88rem;'>✅ Concordant</span>"
+                        if is_agree else
+                        "<span style='color: #f59e0b; font-weight: 700; font-size: 0.88rem;'>⚠️ Divergent</span>"
+                    )
+                    badge_style = "hq-badge-crimson" if r["is_tumor"] else "hq-badge-emerald"
+                    finding_badge = f"<span class='hq-badge {badge_style}' style='margin: 0;'>{'🔴 Tumor Pathology' if r['is_tumor'] else '🟢 Healthy Normal'}</span>"
+                    bar_color = "#f43f5e" if r["is_tumor"] else "#10b981"
+                    wire_tag = (
+                        f"<span style='background: rgba(0, 229, 255, 0.12); color: #00e5ff; border: 1px solid rgba(0, 229, 255, 0.3); padding: 3px 8px; border-radius: 6px; font-weight: 700; font-family: monospace; font-size: 0.82rem;'>{r['wires']}</span>"
+                        if r['wires'] != "—" else
+                        "<span style='color: #64748b; font-size: 0.82rem; font-weight: 600;'>Classical (—)</span>"
+                    )
+                    rows_html.append(f"""
+                        <tr>
+                            <td style="padding: 12px 16px;">
+                                <div style="font-weight: 700; color: #ffffff; font-size: 0.95rem;">{r['name']}</div>
+                                <div style="color: #94a3b8; font-size: 0.78rem; margin-top: 2px;">{r['sub']}</div>
+                            </td>
+                            <td style="padding: 12px 16px; color: #cbd5e1; font-size: 0.88rem;">{r['paradigm']}</td>
+                            <td style="padding: 12px 16px; text-align: center;">{wire_tag}</td>
+                            <td style="padding: 12px 16px;">{finding_badge}</td>
+                            <td style="padding: 12px 16px;">
+                                <div style="display: flex; align-items: center; gap: 10px;">
+                                    <span style="font-family: monospace; font-weight: 700; color: #ffffff; min-width: 50px;">{r['conf']:.1f}%</span>
+                                    <div style="flex: 1; height: 6px; background: rgba(255, 255, 255, 0.1); border-radius: 3px; overflow: hidden; min-width: 60px;">
+                                        <div style="width: {min(100.0, r['conf'])}%; height: 100%; background: {bar_color}; border-radius: 3px;"></div>
+                                    </div>
+                                </div>
+                            </td>
+                            <td style="padding: 12px 16px; text-align: center;">{agreement_badge}</td>
+                        </tr>
+                    """)
+
+                table_body = "".join(rows_html)
+
+                st.markdown(
+                    f"""
+                    <div style="margin-bottom: 1rem;">
+                        <div style="display: flex; justify-content: space-between; align-items: center; background: rgba(14, 19, 27, 0.9); border: 1px solid rgba(0, 229, 255, 0.25); border-radius: 10px; padding: 1rem 1.25rem; flex-wrap: wrap; gap: 14px;">
+                            <div>
+                                <div style="font-size: 0.76rem; text-transform: uppercase; letter-spacing: 0.08em; color: #94a3b8; font-weight: 700;">Ensemble Consensus Verdict</div>
+                                <div style="font-size: 1.35rem; font-weight: 800; color: {consensus_color}; margin-top: 2px;">{consensus_decision}</div>
+                            </div>
+                            <div style="display: flex; gap: 28px; align-items: center; flex-wrap: wrap;">
+                                <div>
+                                    <div style="font-size: 0.74rem; color: #94a3b8; text-transform: uppercase; font-weight: 700;">Concordance Rate</div>
+                                    <div style="font-size: 1.15rem; font-weight: 800; color: #00e5ff; font-family: monospace;">{concordant_count}/5 ({concordant_pct:.0f}%)</div>
+                                </div>
+                                <div>
+                                    <div style="font-size: 0.74rem; color: #94a3b8; text-transform: uppercase; font-weight: 700;">Mean Confidence</div>
+                                    <div style="font-size: 1.15rem; font-weight: 800; color: #ffffff; font-family: monospace;">{mean_conf:.1f}%</div>
+                                </div>
+                                <div>
+                                    <span class="hq-badge {consensus_badge}" style="margin: 0; font-size: 0.8rem; padding: 4px 10px;">{consensus_strength}</span>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                    <div class="hq-table-container">
+                        <table class="hq-table">
+                            <thead>
+                                <tr>
+                                    <th style="width: 25%;">Model Architecture</th>
+                                    <th style="width: 22%;">Paradigm / Framework</th>
+                                    <th style="width: 13%; text-align: center;">Active Wires</th>
+                                    <th style="width: 17%;">Clinical Finding</th>
+                                    <th style="width: 14%;">Confidence Meter</th>
+                                    <th style="width: 9%; text-align: center;">Agreement</th>
+                                </tr>
+                            </thead>
+                            <tbody>
+                                {table_body}
+                            </tbody>
+                        </table>
+                    </div>
+                    <p style="color: #64748b; font-size: 0.82rem; margin-top: 0.6rem; margin-bottom: 0;">
+                        💡 <em>Clinical Ensemble Concordance reflects cross-architectural consensus across parameterized quantum circuits, convolutional tensor ansatzes, fidelity reproducing kernels, and classical baselines.</em>
+                    </p>
+                    """,
+                    unsafe_allow_html=True,
                 )
 
     # --------------------------------------------------------------------------
